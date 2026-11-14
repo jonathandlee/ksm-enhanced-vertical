@@ -31,6 +31,9 @@ namespace MusicGame::Graphics
 		constexpr int32 kBTNoteWidth = 40;
 		constexpr int32 kFXNoteWidth = 82;
 
+		// Pixels of slack for the precomputed-bounds pre-check (covers integer truncation in getPositionY)
+		constexpr int32 kCullMarginPx = 4;
+
 		// ロングノーツの描画パス
 		enum class LongNotePass
 		{
@@ -90,9 +93,10 @@ namespace MusicGame::Graphics
 		/// @param maxNoteLength レーン内の最大ノーツ長(チップノーツのみ描画する場合は0)
 		kson::ByPulse<kson::Interval>::const_iterator DrawBeginItr(const kson::ByPulse<kson::Interval>& lane, kson::Pulse currentPulse, kson::RelPulse maxNoteLength, const Scroll::HighwayScrollContext& highwayScrollContext)
 		{
-			if (highwayScrollContext.hasNegativeScrollSpeed())
+			if (!highwayScrollContext.isMonotonic())
 			{
 				// scroll_speedに負の値が含まれている場合は過去のノーツも描画範囲に入る可能性があるため、先頭から描画
+				// (the caller then skips off-screen notes with mayBeInDrawRange)
 				return lane.begin();
 			}
 
@@ -135,17 +139,26 @@ namespace MusicGame::Graphics
 				const Vec2 offsetPosition = kLanePositionOffset + (isBT ? kBTLanePositionDiff : kFXLanePositionDiff) * static_cast<double>(laneIdx);
 
 				// scroll_speedに負の値が含まれている場合は描画範囲外の判定を変更
-				const bool hasNegativeScrollSpeed = highwayScrollContext.hasNegativeScrollSpeed();
+				// (C-mod ignores scroll_speed, so positions stay in chart order there too)
+				const bool isMonotonic = highwayScrollContext.isMonotonic();
+				const auto& bounds = isBT ? highwayScrollContext.highwayScroll().btBounds(laneIdx) : highwayScrollContext.highwayScroll().fxBounds(laneIdx);
 
-				for (auto itr = DrawBeginItr(lane, gameStatus.currentPulse, 0, highwayScrollContext); itr != lane.end(); ++itr)
+				// (index is only used for the bounds, which apply only when starting at lane.begin())
+				std::size_t index = 0;
+				for (auto itr = DrawBeginItr(lane, gameStatus.currentPulse, 0, highwayScrollContext); itr != lane.end(); ++itr, ++index)
 				{
 					const auto& [y, note] = *itr;
+					if (!highwayScrollContext.mayBeInDrawRange(bounds, index, lane.size(), kCullMarginPx))
+					{
+						continue;
+					}
+
 					const int32 positionStartY = highwayScrollContext.getPositionY(y);
 
 					// 描画範囲外チェック
 					if (positionStartY < 0 || positionStartY >= kHighwayTextureSize.y)
 					{
-						if (!hasNegativeScrollSpeed && positionStartY < 0)
+						if (isMonotonic && positionStartY < 0)
 						{
 							// scroll_speedに負の値がなく、ノーツが上にある場合はループを抜ける
 							break;
@@ -199,7 +212,8 @@ namespace MusicGame::Graphics
 		const std::size_t numLanes = isBT ? kson::kNumBTLanesSZ : kson::kNumFXLanesSZ;
 
 		// scroll_speedに負の値が含まれている場合は描画範囲外の判定を変更
-		const bool hasNegativeScrollSpeed = highwayScrollContext.hasNegativeScrollSpeed();
+		// (C-mod ignores scroll_speed, so positions stay in chart order there too)
+		const bool isMonotonic = highwayScrollContext.isMonotonic();
 
 		const int32 width = isBT ? kBTNoteWidth : kFXNoteWidth;
 
@@ -245,11 +259,19 @@ namespace MusicGame::Graphics
 
 				const kson::RelPulse maxNoteLength = isBT ? m_btMaxNoteLengths[laneIdx] : m_fxMaxNoteLengths[laneIdx];
 
-				for (auto itr = DrawBeginItr(lane, gameStatus.currentPulse, maxNoteLength, highwayScrollContext); itr != lane.end(); ++itr)
+				const auto& bounds = isBT ? highwayScrollContext.highwayScroll().btBounds(laneIdx) : highwayScrollContext.highwayScroll().fxBounds(laneIdx);
+
+				std::size_t index = 0;
+				for (auto itr = DrawBeginItr(lane, gameStatus.currentPulse, maxNoteLength, highwayScrollContext); itr != lane.end(); ++itr, ++index)
 				{
 					const auto& [y, note] = *itr;
+					if (!highwayScrollContext.mayBeInDrawRange(bounds, index, lane.size(), kCullMarginPx))
+					{
+						continue;
+					}
+
 					const int32 positionStartY = highwayScrollContext.getPositionY(y);
-					if (!hasNegativeScrollSpeed && positionStartY < 0)
+					if (isMonotonic && positionStartY < 0)
 					{
 						// scroll_speedに負の値がない場合は、positionStartY < 0でループを抜ける
 						break;
@@ -260,7 +282,7 @@ namespace MusicGame::Graphics
 					// ノーツ全体が描画範囲外の場合はスキップ
 					if (!highwayScrollContext.isPulseRangeInDrawRange(y, y + note.length))
 					{
-						if (!hasNegativeScrollSpeed && Max(positionStartY, positionEndY) < 0)
+						if (isMonotonic && Max(positionStartY, positionEndY) < 0)
 						{
 							// scroll_speedに負の値がなく、ノーツ全体が上にある場合はループを抜ける
 							break;
