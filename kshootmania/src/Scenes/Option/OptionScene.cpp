@@ -270,6 +270,14 @@ std::unique_ptr<std::array<OptionMenu, OptionScene::kOptionMenuTypeEnumCount>> O
 						I18n::Get(I18n::Option::Off),
 						I18n::Get(I18n::Option::On),
 					}),
+					CreateInfo::Enum(I18n::Get(I18n::Option::ItemInvertLaserL), ConfigIni::Key::kInvertLaserL, Array<StringView>{
+						I18n::Get(I18n::Option::Off),
+						I18n::Get(I18n::Option::On),
+					}),
+					CreateInfo::Enum(I18n::Get(I18n::Option::ItemInvertLaserR), ConfigIni::Key::kInvertLaserR, Array<StringView>{
+						I18n::Get(I18n::Option::Off),
+						I18n::Get(I18n::Option::On),
+					}),
 				},
 			},
 			Category{
