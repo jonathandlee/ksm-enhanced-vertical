@@ -48,9 +48,7 @@ namespace MusicGame
 		// 譜面データを読み込み、Turn変換とPlayModeフィルタを適用
 		kson::ChartData LoadChartDataWithTurn(const GameCreateInfo& createInfo, NoteArrangement* pNoteArrangementOut, Optional<SRandomFXAudioMapping>* pSRandomFXAudioMappingOut, std::array<HashSet<kson::Pulse>, kNumSRandomLanesSZ>* pFXChipKeySoundPulsesOut, std::array<HashSet<kson::Pulse>, kson::kNumLaserLanesSZ>* pLaserCurvedPulses, Audio::LegacyLaserTailIntervals* pLegacyLaserTailIntervalsOut)
 		{
-			auto chartData = FsUtils::HasKsonExtension(createInfo.chartFilePath)
-								 ? kson::LoadKsonChartData(createInfo.chartFilePath.toUTF8())
-								 : kson::LoadKshChartData(createInfo.chartFilePath.toUTF8());
+			auto chartData = ChartIO::LoadChartData(createInfo.chartFilePath);
 
 			// Turn変換を適用
 			pNoteArrangementOut->turnTable = MakeTurnTable(createInfo.playOption.turnMode);
