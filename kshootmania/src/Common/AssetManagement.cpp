@@ -77,19 +77,20 @@ namespace AssetManagement
 #endif
 			// Keep the selected language's glyph shapes first. Fallback fonts only
 			// supply missing characters in song names; never rewrite their paths.
+			// SDF like the main fonts: an MSDF CJK glyph takes several times longer to generate.
 			static const Array<Font> fallbackFonts = []
 			{
 				Array<Font> fonts;
 				for (const auto path : { kFontResourcePathJa, kFontResourcePathSc, kFontResourcePathTc })
 				{
 #ifdef __linux
-					fonts.emplace_back(FontMethod::MSDF, 44, Resource(U"resources/" + String{ path }));
+					fonts.emplace_back(FontMethod::SDF, 44, Resource(U"resources/" + String{ path }));
 #else
-					fonts.emplace_back(FontMethod::MSDF, 44, Resource(path));
+					fonts.emplace_back(FontMethod::SDF, 44, Resource(path));
 #endif
 				}
 				if (Font::IsAvailable(Typeface::CJK_Regular_KR))
-					fonts.emplace_back(FontMethod::MSDF, 44, Typeface::CJK_Regular_KR);
+					fonts.emplace_back(FontMethod::SDF, 44, Typeface::CJK_Regular_KR);
 #ifdef _WIN32
 				const FilePath emojiPath = FileSystem::PathAppend(FileSystem::GetFolderPath(SpecialFolder::SystemFonts), U"seguiemj.ttf");
 				if (FileSystem::IsFile(emojiPath))

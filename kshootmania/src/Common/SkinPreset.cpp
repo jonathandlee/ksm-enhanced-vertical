@@ -266,9 +266,10 @@ namespace SkinPreset
 			return it->second;
 		const auto base = FileSystem::PathAppend(GetBaseImageDirectory(), name);
 		const auto selected = g_currentSettings.folder == U"default" ? base : FileSystem::PathAppend(GetUserSkinDirectory(), g_currentSettings.folder + U"/" + name);
-		// Unknown legacy background/icon names retain the original caller's fallback.
+		// Unknown legacy background/icon names retain the original caller's fallback. Cached as well, so
+		// song select (which resolves skin icons on every cursor move) doesn't check the disk again each time.
 		if (!FileSystem::IsFile(base) && !FileSystem::IsFile(selected))
-			return selected;
+			return g_resolvedImagePaths[name] = selected;
 		FilePath path;
 		// Decode validation also treats corrupt images as missing, once per selection.
 		if (FileSystem::IsFile(selected) && !Image{ selected }.isEmpty())
